@@ -82,15 +82,13 @@ function App() {
   };
 
   const handleToggleHabit = async (habit: Habit) => {
-    // Check if it's already done today
     const doneToday = habit.logs.some(log => log.date === todayStr && log.done);
     
-    // Optimistic UI update
     setHabits(habits.map(h => {
       if (h.id === habit.id) {
         let newStreak = h.streak;
         if (!doneToday) newStreak++;
-        else newStreak--; // If we are unchecking, theoretically streak goes down, but simplistic here.
+        else newStreak--; 
         return { ...h, streak: Math.max(0, newStreak) }; 
       }
       return h;
@@ -98,16 +96,110 @@ function App() {
 
     try {
       await api.logHabit(habit.id, todayStr, !doneToday);
-      fetchData(); // Refresh to get accurate server state
+      fetchData(); 
     } catch (error) {
       console.error('Error logging habit:', error);
-      fetchData(); // Revert on error
+      fetchData(); 
     }
   };
 
   const isHabitDoneToday = (habit: Habit) => {
     return habit.logs.some(log => log.date === todayStr && log.done);
   };
+
+  const renderHabitList = (categoryHabits: Habit[], emptyMessage: string) => {
+    if (categoryHabits.length === 0) {
+      return <div className="text-muted text-sm italic py-2">{emptyMessage}</div>;
+    }
+    return categoryHabits.map(habit => {
+      const done = isHabitDoneToday(habit);
+      const isEditing = editingHabitId === habit.id;
+
+      return (
+        <div key={habit.id} className={`habit-item ${done ? 'done' : ''}`}>
+          <div className="flex items-center gap-4 flex-1">
+            <div 
+              className={`checkbox-toggle ${done ? 'active' : ''}`}
+              onClick={() => handleToggleHabit(habit)}
+            >
+              <Check className="checkbox-icon" size={20} />
+            </div>
+            <div className="flex-1">
+              {isEditing ? (
+                <form 
+                  className="flex gap-2 w-full" 
+                  onSubmit={(e) => handleUpdateHabit(e, habit.id)}
+                >
+                  <input 
+                    type="text"
+                    className="input"
+                    value={editingHabitTitle}
+                    onChange={e => setEditingHabitTitle(e.target.value)}
+                    autoFocus
+                    style={{ padding: '0.25rem 0.5rem' }}
+                  />
+                  <button type="submit" className="btn btn-primary" style={{ padding: '0.25rem 0.5rem' }}>
+                    Save
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => setEditingHabitId(null)} style={{ padding: '0.25rem 0.5rem' }}>
+                    <X size={16} />
+                  </button>
+                </form>
+              ) : (
+                <div className="font-bold">{habit.title}</div>
+              )}
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-4">
+            {habit.streak > 0 && !isEditing && (
+              <div className="streak-flame" title={`${habit.streak} day streak!`}>
+                <Flame size={20} />
+                <span>{habit.streak}</span>
+              </div>
+            )}
+            
+            {!isEditing && (
+              <div className="flex gap-2 text-muted" style={{ opacity: 0.5 }}>
+                <button 
+                  className="btn-ghost" 
+                  style={{ padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer' }}
+                  onClick={() => {
+                    setEditingHabitId(habit.id);
+                    setEditingHabitTitle(habit.title);
+                    setConfirmDeleteId(null);
+                  }}
+                >
+                  <Edit2 size={16} />
+                </button>
+                {confirmDeleteId === habit.id ? (
+                  <button 
+                    className="btn-primary text-sm"
+                    style={{ padding: '0.25rem 0.5rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                    onClick={() => handleDeleteHabit(habit.id)}
+                  >
+                    Sure?
+                  </button>
+                ) : (
+                  <button 
+                    className="btn-ghost"
+                    style={{ padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444' }}
+                    onClick={() => setConfirmDeleteId(habit.id)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    });
+  };
+
+  const dailyHabits = habits.filter(h => h.category === 'daily');
+  const buildingHabits = habits.filter(h => h.category === 'building');
+  const goalHabits = habits.filter(h => h.category === 'goal');
 
   return (
     <div className="animate-in">
@@ -151,105 +243,21 @@ function App() {
       {loading ? (
         <div className="text-center text-muted mt-8">Loading your quests...</div>
       ) : (
-        <div className="mb-8">
-          <h2 className="mb-4">Today's Quests</h2>
-          {habits.length === 0 ? (
-            <div className="text-center text-muted card">
-              No active habits. Add one to start your journey!
-            </div>
-          ) : (
-            habits.map(habit => {
-              const done = isHabitDoneToday(habit);
-              const isEditing = editingHabitId === habit.id;
+        <div className="mb-8 flex" style={{ flexDirection: 'column', gap: '1.5rem' }}>
+          <div className="card">
+            <h2 className="mb-4 text-xl">Daily Habits</h2>
+            {renderHabitList(dailyHabits, "No daily habits added yet.")}
+          </div>
 
-              return (
-                <div key={habit.id} className={`habit-item ${done ? 'done' : ''}`}>
-                  <div className="flex items-center gap-4 flex-1">
-                    <div 
-                      className={`checkbox-toggle ${done ? 'active' : ''}`}
-                      onClick={() => handleToggleHabit(habit)}
-                    >
-                      <Check className="checkbox-icon" size={20} />
-                    </div>
-                    <div className="flex-1">
-                      {isEditing ? (
-                        <form 
-                          className="flex gap-2 w-full" 
-                          onSubmit={(e) => handleUpdateHabit(e, habit.id)}
-                        >
-                          <input 
-                            type="text"
-                            className="input"
-                            value={editingHabitTitle}
-                            onChange={e => setEditingHabitTitle(e.target.value)}
-                            autoFocus
-                            style={{ padding: '0.25rem 0.5rem' }}
-                          />
-                          <button type="submit" className="btn btn-primary" style={{ padding: '0.25rem 0.5rem' }}>
-                            Save
-                          </button>
-                          <button type="button" className="btn btn-ghost" onClick={() => setEditingHabitId(null)} style={{ padding: '0.25rem 0.5rem' }}>
-                            <X size={16} />
-                          </button>
-                        </form>
-                      ) : (
-                        <>
-                          <div className="font-bold">{habit.title}</div>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className={`badge badge-${habit.category}`}>
-                              {habit.category}
-                            </span>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-4">
-                    {habit.streak > 0 && !isEditing && (
-                      <div className="streak-flame" title={`${habit.streak} day streak!`}>
-                        <Flame size={20} />
-                        <span>{habit.streak}</span>
-                      </div>
-                    )}
-                    
-                    {!isEditing && (
-                      <div className="flex gap-2 text-muted" style={{ opacity: 0.5 }}>
-                        <button 
-                          className="btn-ghost" 
-                          style={{ padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer' }}
-                          onClick={() => {
-                            setEditingHabitId(habit.id);
-                            setEditingHabitTitle(habit.title);
-                            setConfirmDeleteId(null);
-                          }}
-                        >
-                          <Edit2 size={16} />
-                        </button>
-                        {confirmDeleteId === habit.id ? (
-                          <button 
-                            className="btn-primary text-sm"
-                            style={{ padding: '0.25rem 0.5rem', background: '#ef4444', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
-                            onClick={() => handleDeleteHabit(habit.id)}
-                          >
-                            Sure?
-                          </button>
-                        ) : (
-                          <button 
-                            className="btn-ghost"
-                            style={{ padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444' }}
-                            onClick={() => setConfirmDeleteId(habit.id)}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
+          <div className="card">
+            <h2 className="mb-4 text-xl">Building</h2>
+            {renderHabitList(buildingHabits, "No habits currently being built.")}
+          </div>
+
+          <div className="card">
+            <h2 className="mb-4 text-xl">Goal Related</h2>
+            {renderHabitList(goalHabits, "No goal-related habits added yet.")}
+          </div>
         </div>
       )}
 

@@ -74,6 +74,14 @@ export const api = {
     const res = await axios.post<Goal>(`${API_URL}/goals/`, data);
     return res.data;
   },
+  updateGoal: async (goalId: number, data: Partial<Goal>) => {
+    const res = await axios.put<Goal>(`${API_URL}/goals/${goalId}`, data);
+    return res.data;
+  },
+  deleteGoal: async (goalId: number) => {
+    const res = await axios.delete(`${API_URL}/goals/${goalId}`);
+    return res.data;
+  },
   logMetric: async (goalId: number, date: string, value: number) => {
     const res = await axios.post<MetricLog>(`${API_URL}/goals/${goalId}/metric`, { date, value });
     return res.data;

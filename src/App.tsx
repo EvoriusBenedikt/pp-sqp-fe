@@ -30,6 +30,12 @@ function App() {
   const [newGoalStartValue, setNewGoalStartValue] = useState(0);
   const [newGoalTargetValue, setNewGoalTargetValue] = useState(0);
   const [newGoalUnit, setNewGoalUnit] = useState('');
+  const [goalFormError, setGoalFormError] = useState('');
+
+  // Edit Goal State
+  const [editingGoalId, setEditingGoalId] = useState<number | null>(null);
+  const [editingGoalTitle, setEditingGoalTitle] = useState('');
+  const [confirmDeleteGoalId, setConfirmDeleteGoalId] = useState<number | null>(null);
 
   // Metric Logging State
   const [loggingMetricGoalId, setLoggingMetricGoalId] = useState<number | null>(null);
@@ -76,7 +82,27 @@ function App() {
 
   const handleAddGoal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGoalTitle.trim()) return;
+    setGoalFormError('');
+
+    if (!newGoalTitle.trim()) {
+      setGoalFormError('Please enter a goal title.');
+      return;
+    }
+    if (!newGoalTargetDate) {
+      setGoalFormError('Please select a target date.');
+      return;
+    }
+
+    if (newGoalType === 'metric') {
+      if (!newGoalUnit.trim()) {
+        setGoalFormError('Please enter a unit for your metric.');
+        return;
+      }
+      if (newGoalStartValue === newGoalTargetValue) {
+        setGoalFormError('Target value must be different from start value.');
+        return;
+      }
+    }
 
     try {
       await api.createGoal({
@@ -93,6 +119,32 @@ function App() {
       fetchData();
     } catch (error) {
       console.error('Error creating goal:', error);
+    }
+  };
+
+  const handleUpdateGoal = async (e: React.FormEvent, id: number) => {
+    e.preventDefault();
+    if (!editingGoalTitle.trim()) {
+      setEditingGoalId(null);
+      return;
+    }
+
+    try {
+      await api.updateGoal(id, { title: editingGoalTitle });
+      setEditingGoalId(null);
+      fetchData();
+    } catch (error) {
+      console.error('Error updating goal:', error);
+    }
+  };
+
+  const handleDeleteGoal = async (id: number) => {
+    try {
+      await api.deleteGoal(id);
+      setConfirmDeleteGoalId(null);
+      fetchData();
+    } catch (error) {
+      console.error('Error deleting goal:', error);
     }
   };
 
@@ -260,6 +312,53 @@ function App() {
     });
   };
 
+  const renderGoalHeader = (goal: Goal, typeLabel: string, Icon: any, daysLeftText: string) => (
+    <div className="flex justify-between items-start mb-2">
+      <div>
+        {editingGoalId === goal.id ? (
+          <form className="flex gap-2 mb-1" onSubmit={(e) => handleUpdateGoal(e, goal.id)}>
+            <input 
+              type="text"
+              className="input"
+              value={editingGoalTitle}
+              onChange={e => setEditingGoalTitle(e.target.value)}
+              autoFocus
+              style={{ padding: '0.25rem 0.5rem', minWidth: '150px' }}
+            />
+            <button type="submit" className="btn btn-primary" style={{ padding: '0.25rem 0.5rem' }}>Save</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setEditingGoalId(null)} style={{ padding: '0.25rem 0.5rem' }}><X size={16}/></button>
+          </form>
+        ) : (
+          <div className="flex items-center gap-2">
+            <h3 className="font-bold text-lg">{goal.title}</h3>
+            <div className="flex gap-1">
+              <button 
+                className="btn-ghost" 
+                style={{ padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', opacity: 0.5 }}
+                onClick={() => { setEditingGoalId(goal.id); setEditingGoalTitle(goal.title); setConfirmDeleteGoalId(null); }}
+              ><Edit2 size={14}/></button>
+              {confirmDeleteGoalId === goal.id ? (
+                <button 
+                  className="btn-primary text-xs" 
+                  style={{ padding: '0.25rem 0.5rem', background: '#ef4444', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                  onClick={() => handleDeleteGoal(goal.id)}
+                >Sure?</button>
+              ) : (
+                <button 
+                  className="btn-ghost" 
+                  style={{ padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', opacity: 0.5, color: '#ef4444' }}
+                  onClick={() => setConfirmDeleteGoalId(goal.id)}
+                ><Trash2 size={14}/></button>
+              )}
+            </div>
+          </div>
+        )}
+        <p className="text-xs text-muted flex items-center gap-1"><Icon size={12}/> {typeLabel}</p>
+      </div>
+      {daysLeftText && <span className="badge badge-goal">{daysLeftText}</span>}
+    </div>
+  );
+
   const renderGoalCard = (goal: Goal) => {
     let daysLeftText = '';
     if (goal.target_date) {
@@ -274,13 +373,7 @@ function App() {
       
       return (
         <div key={goal.id} className="card mb-4">
-          <div className="flex justify-between items-start mb-2">
-            <div>
-              <h3 className="font-bold text-lg">{goal.title}</h3>
-              <p className="text-xs text-muted flex items-center gap-1"><Activity size={12}/> Habit Driven</p>
-            </div>
-            {daysLeftText && <span className="badge badge-goal">{daysLeftText}</span>}
-          </div>
+          {renderGoalHeader(goal, 'Habit Driven', Activity, daysLeftText)}
           
           <div className="mt-4">
             <div className="flex justify-between text-sm mb-1">
@@ -322,13 +415,7 @@ function App() {
 
       return (
         <div key={goal.id} className="card mb-4">
-          <div className="flex justify-between items-start mb-2">
-            <div>
-              <h3 className="font-bold text-lg">{goal.title}</h3>
-              <p className="text-xs text-muted flex items-center gap-1"><Target size={12}/> Metric Driven</p>
-            </div>
-            {daysLeftText && <span className="badge badge-building">{daysLeftText}</span>}
-          </div>
+          {renderGoalHeader(goal, 'Metric Driven', Target, daysLeftText)}
           
           <div className="flex items-end justify-between mt-4 mb-4">
             <div>
@@ -398,7 +485,7 @@ function App() {
           <p className="text-muted text-sm">{format(new Date(), 'EEEE, MMMM do')}</p>
         </div>
         <div className="flex gap-2">
-          <button className="btn btn-ghost" onClick={() => { setShowAddGoal(!showAddGoal); setShowAddHabit(false); }}>
+          <button className="btn btn-ghost" onClick={() => { setShowAddGoal(!showAddGoal); setShowAddHabit(false); setGoalFormError(''); }}>
             <Target size={18} /> Add Goal
           </button>
           <button className="btn btn-primary" onClick={() => { setShowAddHabit(!showAddHabit); setShowAddGoal(false); }}>
@@ -411,6 +498,13 @@ function App() {
       {showAddGoal && (
         <div className="card mb-6 animate-in border-primary">
           <h2 className="mb-4 text-lg text-primary flex items-center gap-2"><Target size={18}/> New Long-Term Goal</h2>
+          
+          {goalFormError && (
+            <div className="text-sm font-bold mb-4" style={{ color: '#ef4444', background: 'rgba(239, 68, 68, 0.1)', padding: '0.5rem', borderRadius: '4px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+              {goalFormError}
+            </div>
+          )}
+
           <form onSubmit={handleAddGoal} className="flex flex-col gap-4">
             <input
               type="text"

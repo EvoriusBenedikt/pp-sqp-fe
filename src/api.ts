@@ -20,10 +20,26 @@ export interface Habit {
   logs: HabitLog[];
 }
 
+export interface MetricLog {
+  id: number;
+  goal_id: number;
+  date: string;
+  value: number;
+}
+
 export interface Goal {
   id: number;
   title: string;
+  goal_type: string;
   target_date?: string;
+  target_value?: number;
+  start_value?: number;
+  unit?: string;
+  target_count?: number;
+  created_at: string;
+  current_progress?: number;
+  current_metric?: number;
+  metric_history?: MetricLog[];
 }
 
 export const api = {
@@ -31,11 +47,11 @@ export const api = {
     const res = await axios.get<Habit[]>(`${API_URL}/habits/`);
     return res.data;
   },
-  createHabit: async (data: { title: string; category: string }) => {
+  createHabit: async (data: { title: string; category: string; goal_id?: number }) => {
     const res = await axios.post<Habit>(`${API_URL}/habits/`, data);
     return res.data;
   },
-  updateHabit: async (habitId: number, data: { title?: string; category?: string; status?: string }) => {
+  updateHabit: async (habitId: number, data: { title?: string; category?: string; status?: string; goal_id?: number }) => {
     const res = await axios.put<Habit>(`${API_URL}/habits/${habitId}`, data);
     return res.data;
   },
@@ -54,8 +70,12 @@ export const api = {
     const res = await axios.get<Goal[]>(`${API_URL}/goals/`);
     return res.data;
   },
-  createGoal: async (data: { title: string; target_date?: string }) => {
+  createGoal: async (data: Partial<Goal>) => {
     const res = await axios.post<Goal>(`${API_URL}/goals/`, data);
+    return res.data;
+  },
+  logMetric: async (goalId: number, date: string, value: number) => {
+    const res = await axios.post<MetricLog>(`${API_URL}/goals/${goalId}/metric`, { date, value });
     return res.data;
   }
 };

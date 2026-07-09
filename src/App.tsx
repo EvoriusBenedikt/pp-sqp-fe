@@ -261,6 +261,7 @@ function App() {
                       <Target size={12} /> {linkedGoal.title}
                     </div>
                   )}
+                  <div className="text-xs text-muted mt-1" style={{ opacity: 0.6 }}>Added {format(new Date(habit.created_at), 'MMM do, yyyy')}</div>
                 </>
               )}
             </div>
@@ -353,7 +354,9 @@ function App() {
             </div>
           </div>
         )}
-        <p className="text-xs text-muted flex items-center gap-1"><Icon size={12}/> {typeLabel}</p>
+        <p className="text-xs text-muted flex items-center gap-1">
+          <Icon size={12}/> {typeLabel} • Added {format(new Date(goal.created_at), 'MMM do, yyyy')}
+        </p>
       </div>
       {daysLeftText && <span className="badge badge-goal">{daysLeftText}</span>}
     </div>
